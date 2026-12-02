@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111318">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Wurfuhr</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <link rel="icon" href="./icon-192.png">
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #111318; color: #f7f8fb; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { min-height: 100svh; width: min(100%, 38rem); margin: auto; padding: 1.15rem; display: flex; flex-direction: column; gap: 1rem; }
+    header, footer { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+    h1 { margin: 0; font-size: 1.2rem; }
+    button { touch-action: manipulation; font: inherit; color: inherit; cursor: pointer; border: 0; border-radius: .9rem; }
+    button:focus-visible { outline: 3px solid white; outline-offset: 3px; }
+    .clock { position: relative; flex: 1; min-height: 13rem; display: grid; align-content: center; justify-items: center; gap: .2rem; border: 1px solid #343946; border-radius: 1.4rem; background: #1b1e26; text-align: center; padding: 1rem; }
+    .clock-action { position: absolute; inset: 0; width: 100%; background: transparent; border-radius: inherit; }
+    .clock-action:active { background: rgb(255 255 255 / .06); }
+    .clock[data-final="true"] { border-color: #ff8e72; }
+    .clock[data-final="true"] #time { color: #ff8e72; }
+    #time { font-size: clamp(5rem, 26vw, 11rem); font-weight: 750; font-variant-numeric: tabular-nums; line-height: .96; letter-spacing: -.08em; padding-inline-end: .08em; }
+    #status { color: #ffc96a; font-weight: 650; }
+    #other, #label, #offline { color: #c2c7d2; }
+    #other { font-variant-numeric: tabular-nums; }
+    .controls { display: grid; grid-template-columns: 1fr 1.1fr 1fr; gap: .5rem; }
+    .controls button { min-height: 4.65rem; background: #ffc96a; color: #231900; font-weight: 750; font-size: 1.5rem; }
+    .controls #toggle { background: #edf0f7; color: #171922; font-size: 1.04rem; }
+    .quiet { background: #262b36; padding: .65rem .8rem; }
+    .quarter { display: flex; justify-content: space-between; align-items: center; gap: .75rem; background: #1b1e26; border: 1px solid #343946; border-radius: .9rem; padding: .6rem .8rem; }
+    .quarter h2, #quarter-state { font-size: .9rem; margin: 0; color: #c2c7d2; }
+    #quarter-time { font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+    #quarter-toggle { min-height: 2.85rem; }
+    .adjust { display: flex; justify-content: center; gap: .5rem; }
+    .adjust button { min-width: 4.8rem; }
+    button:disabled { opacity: .48; cursor: default; }
+    footer { flex-wrap: wrap; font-size: .9rem; }
+    @media (orientation: landscape) and (max-height: 540px) {
+      main { min-height: 100svh; max-width: 44rem; display: grid; grid-template-columns: 1fr 1fr; gap: .6rem 1rem; }
+      header, .quarter, footer { grid-column: span 2; }
+      .clock { grid-row: span 2; min-height: 0; }
+      #time { font-size: clamp(4rem, 24vh, 7rem); }
+      .adjust { align-items: center; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Wurfuhr</h1>
+      <button class="quiet" id="mode" type="button">Restzeit groß</button>
+    </header>
+    <section class="clock" id="clock" aria-label="Wurfuhr-Anzeige">
+      <div id="status" role="status">Bereit</div>
+      <div id="time">00</div>
+      <div id="label">Sekunden gespielt</div>
+      <div id="other">24 s übrig</div>
+      <button class="clock-action" id="clock-action" type="button" aria-label="Wurfuhr starten"></button>
+    </section>
+    <div class="controls">
+      <button id="full" type="button" aria-label="24 Sekunden sofort starten">24 s</button>
+      <button id="toggle" type="button">Start</button>
+      <button id="short" type="button" aria-label="14 Sekunden sofort starten">14 s</button>
+    </div>
+    <div class="adjust" role="group" aria-label="Restzeit korrigieren">
+      <button id="minus" class="quiet" type="button" aria-label="Eine Sekunde Restzeit abziehen">−1 s</button>
+      <button id="plus" class="quiet" type="button" aria-label="Eine Sekunde Restzeit hinzufügen">+1 s</button>
+      <button id="clear" class="quiet" type="button">Wurfuhr aus</button>
+    </div>
+    <section class="quarter" aria-labelledby="quarter-heading">
+      <div>
+        <h2 id="quarter-heading">Viertel · Orientierung</h2>
+        <span id="quarter-time">10:00</span>
+        <span id="quarter-state" role="status">Bereit</span>
+      </div>
+      <button class="quiet" id="quarter-toggle" type="button">Viertel starten</button>
+    </section>
+    <footer>
+      <span id="offline" role="status">Offline-Speicher wird vorbereitet</span>
+      <button class="quiet" id="test" type="button">Signal testen</button>
+    </footer>
+  </main>
+  <script>
+    const byId = (id) => document.getElementById(id);
+    const clock = byId('clock');
+    const clockAction = byId('clock-action');
+    const status = byId('status');
+    const time = byId('time');
+    const label = byId('label');
+    const other = byId('other');
+    const toggle = byId('toggle');
+    const mode = byId('mode');
+    const minus = byId('minus');
+    const plus = byId('plus');
+    const clear = byId('clear');
+    const full = byId('full');
+    const short = byId('short');
+    const quarterTime = byId('quarter-time');
+    const quarterToggle = byId('quarter-toggle');
+    const quarterStateLabel = byId('quarter-state');
+    const quarterDuration = 10 * 60 * 1000;
+
+    let duration = 24000;
+    let remaining = duration;
+    let deadline = null;
+    let quarterRemaining = quarterDuration;
+    let quarterDeadline = null;
+    let quarterState = 'Bereit';
+    let frame;
+    let audio;
+    let wakeLock;
+    let wakeLockPending = false;
+    let state = 'Bereit';
+    let showRemaining = false;
+
+    try { showRemaining = localStorage.getItem('wurfuhr-display') === 'remaining'; } catch {}
+
+    function setText(element, value) {
+      if (element.textContent !== value) element.textContent = value;
+    }
+
+    function render() {
+      const elapsed = Math.floor((duration - remaining) / 1000);
+      const left = Math.ceil(remaining / 1000);
+      const blank = state === 'Aus';
+      setText(time, blank ? '–' : String(showRemaining ? left : elapsed).padStart(2, '0'));
+      setText(label, blank ? '' : showRemaining ? 'Sekunden übrig' : 'Sekunden gespielt');
+      setText(other, blank ? '' : showRemaining ? elapsed + ' s gespielt' : left + ' s übrig');
+      setText(status, state);
+      setText(toggle, { Bereit: 'Start', Läuft: 'Pause', Pausiert: 'Weiter', Abgelaufen: 'Neustart', Aus: 'Start' }[state]);
+      const actionLabel = {
+        Bereit: 'Wurfuhr starten',
+        Läuft: 'Wurfuhr pausieren',
+        Pausiert: 'Wurfuhr fortsetzen',
+        Abgelaufen: 'Wurfuhr neu starten',
+        Aus: 'Wurfuhr starten',
+      }[state];
+      if (clockAction.getAttribute('aria-label') !== actionLabel) {
+        clockAction.setAttribute('aria-label', actionLabel);
+      }
+      setText(mode, showRemaining ? 'Hochzählen groß' : 'Restzeit groß');
+      clock.dataset.final = String(!blank && left <= 5);
+      minus.disabled = blank || deadline !== null || remaining <= 0;
+      plus.disabled = blank || deadline !== null || remaining >= duration;
+      clear.disabled = blank;
+
+      const seconds = Math.ceil(quarterRemaining / 1000);
+      const minutesText = String(Math.floor(seconds / 60)).padStart(2, '0');
+      const secondsText = String(seconds % 60).padStart(2, '0');
+      setText(quarterTime, minutesText + ':' + secondsText);
+      setText(quarterStateLabel, quarterState);
+      setText(quarterToggle, quarterState === 'Läuft' || quarterState === 'Pausiert'
+        ? 'Viertel beenden' : 'Viertel starten');
+    }
+
+    async function keepScreenOn() {
+      if (!navigator.wakeLock || document.hidden || wakeLockPending || (wakeLock && !wakeLock.released)) return;
+      wakeLockPending = true;
+      try { wakeLock = await navigator.wakeLock.request('screen'); } catch {}
+      finally { wakeLockPending = false; }
+    }
+
+    async function unlockAudio() {
+      const Audio = window.AudioContext || window.webkitAudioContext;
+      if (!Audio) return;
+      try {
+        audio ??= new Audio();
+        if (audio.state !== 'running') await audio.resume();
+      } catch {}
+    }
+
+    function buzzer() {
+      if (audio?.state !== 'running') return;
+      const start = audio.currentTime;
+      const tone = audio.createOscillator();
+      const volume = audio.createGain();
+      tone.type = 'square';
+      tone.frequency.value = 370;
+      volume.gain.setValueAtTime(0.001, start);
+      volume.gain.exponentialRampToValueAtTime(0.17, start + 0.02);
+      volume.gain.exponentialRampToValueAtTime(0.001, start + 0.55);
+      tone.connect(volume).connect(audio.destination);
+      tone.start(start);
+      tone.stop(start + 0.56);
+    }
+
+    function clearShot() {
+      deadline = null;
+      duration = remaining = 24000;
+      state = 'Aus';
+    }
+
+    function updateClocks(now) {
+      if (quarterDeadline !== null) {
+        quarterRemaining = Math.max(0, quarterDeadline - now);
+        if (quarterRemaining === 0) {
+          quarterDeadline = null;
+          quarterState = 'Beendet';
+        }
+      }
+      if (deadline !== null) {
+        remaining = Math.max(0, deadline - now);
+        if (remaining === 0) {
+          deadline = null;
+          state = 'Abgelaufen';
+          buzzer();
+        }
+      }
+    }
+
+    function tick(now) {
+      updateClocks(now);
+      render();
+      if (deadline !== null || quarterDeadline !== null) frame = requestAnimationFrame(tick);
+    }
+
+    function refresh(now = performance.now()) {
+      cancelAnimationFrame(frame);
+      tick(now);
+    }
+
+    function pauseShot() {
+      const now = performance.now();
+      updateClocks(now);
+      if (deadline !== null) {
+        deadline = null;
+        state = 'Pausiert';
+      }
+      if (quarterDeadline !== null) {
+        quarterDeadline = null;
+        quarterState = 'Pausiert';
+      }
+      refresh(now);
+    }
+
+    function start(seconds) {
+      const now = performance.now();
+      updateClocks(now);
+      void unlockAudio();
+      void keepScreenOn();
+      if (seconds !== undefined) duration = remaining = seconds * 1000;
+      if (remaining === 0) remaining = duration;
+      deadline = now + remaining;
+      state = 'Läuft';
+      if (quarterState === 'Pausiert') {
+        quarterDeadline = now + quarterRemaining;
+        quarterState = 'Läuft';
+      }
+      refresh(now);
+    }
+
+    function toggleQuarter() {
+      const now = performance.now();
+      if (quarterState === 'Bereit' || quarterState === 'Beendet') {
+        quarterRemaining = quarterDuration;
+        quarterDeadline = now + quarterDuration;
+        quarterState = 'Läuft';
+        void keepScreenOn();
+      } else {
+        if (quarterDeadline !== null) quarterRemaining = Math.max(0, quarterDeadline - now);
+        quarterDeadline = null;
+        quarterState = 'Beendet';
+      }
+      refresh(now);
+    }
+
+    function adjust(amount) {
+      if (deadline !== null) return;
+      remaining = Math.min(duration, Math.max(0, remaining + amount * 1000));
+      state = remaining === 0 ? 'Abgelaufen' : 'Pausiert';
+      render();
+    }
+
+    full.addEventListener('click', () => start(24));
+    short.addEventListener('click', () => start(14));
+    quarterToggle.addEventListener('click', toggleQuarter);
+    clear.addEventListener('click', () => {
+      clearShot();
+      refresh();
+    });
+    function toggleShot() {
+      if (deadline === null) start();
+      else pauseShot();
+    }
+
+    toggle.addEventListener('click', toggleShot);
+    clockAction.addEventListener('click', toggleShot);
+    minus.addEventListener('click', () => adjust(-1));
+    plus.addEventListener('click', () => adjust(1));
+    mode.addEventListener('click', () => {
+      showRemaining = !showRemaining;
+      try { localStorage.setItem('wurfuhr-display', showRemaining ? 'remaining' : 'elapsed'); } catch {}
+      render();
+    });
+    byId('test').addEventListener('click', async () => {
+      await unlockAudio();
+      buzzer();
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (deadline !== null || quarterDeadline !== null) void keepScreenOn();
+    });
+
+    render();
+    const offline = byId('offline');
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js')
+        .then(async (registration) => {
+          const worker = registration.installing;
+          worker?.addEventListener('statechange', () => {
+            if (worker.state === 'redundant' && !registration.active) {
+              setText(offline, 'Offline-Speicher nicht verfügbar');
+            }
+          });
+          await navigator.serviceWorker.ready;
+          setText(offline, 'Offline bereit');
+        })
+        .catch(() => setText(offline, 'Offline-Speicher nicht verfügbar'));
+    } else {
+      setText(offline, 'Offline-Speicher benötigt HTTPS');
+    }
+  </script>
+</body>
+</html>
