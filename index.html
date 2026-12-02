@@ -23,10 +23,14 @@
     .clock-action:active { background: rgb(255 255 255 / .06); }
     .clock[data-final="true"] { border-color: #ff8e72; }
     .clock[data-final="true"] #time { color: #ff8e72; }
+    .clock[data-paused="true"] { background: #192b47; border-color: #9cbeff; box-shadow: inset 0 0 0 2px #9cbeff; }
+    .clock[data-paused="true"] #time { color: #d7e5ff; }
+    .clock[data-paused="true"] #status { background: #bdd3ff; color: #112140; }
     #time { font-size: clamp(5rem, 26vw, 11rem); font-weight: 750; font-variant-numeric: tabular-nums; line-height: .96; letter-spacing: -.08em; padding-inline-end: .08em; }
-    #status { color: #ffc96a; font-weight: 650; }
+    #status { color: #ffc96a; font-weight: 700; padding: .2rem .65rem; border-radius: 2rem; }
     #other, #label, #offline { color: #c2c7d2; }
     #other { font-variant-numeric: tabular-nums; }
+    #clock-hint { color: #d7e1f3; font-size: .875rem; font-weight: 650; margin-top: .5rem; }
     .controls { display: grid; grid-template-columns: 1fr 1.1fr 1fr; gap: .5rem; }
     .controls button { min-height: 4.65rem; background: #ffc96a; color: #231900; font-weight: 750; font-size: 1.5rem; }
     .controls #toggle { background: #edf0f7; color: #171922; font-size: 1.04rem; }
@@ -59,6 +63,7 @@
       <div id="time">00</div>
       <div id="label">Sekunden gespielt</div>
       <div id="other">24 s übrig</div>
+      <div id="clock-hint" aria-hidden="true">Tippen zum Starten</div>
       <button class="clock-action" id="clock-action" type="button" aria-label="Wurfuhr starten"></button>
     </section>
     <div class="controls">
@@ -88,6 +93,7 @@
     const byId = (id) => document.getElementById(id);
     const clock = byId('clock');
     const clockAction = byId('clock-action');
+    const clockHint = byId('clock-hint');
     const status = byId('status');
     const time = byId('time');
     const label = byId('label');
@@ -142,8 +148,16 @@
       if (clockAction.getAttribute('aria-label') !== actionLabel) {
         clockAction.setAttribute('aria-label', actionLabel);
       }
+      setText(clockHint, {
+        Bereit: 'Tippen zum Starten',
+        Läuft: 'Tippen zum Pausieren',
+        Pausiert: 'Tippen zum Fortsetzen',
+        Abgelaufen: 'Tippen zum Neustart',
+        Aus: 'Tippen zum Starten',
+      }[state]);
       setText(mode, showRemaining ? 'Hochzählen groß' : 'Restzeit groß');
       clock.dataset.final = String(!blank && left <= 5);
+      clock.dataset.paused = String(state === 'Pausiert');
       minus.disabled = blank || deadline !== null || remaining <= 0;
       plus.disabled = blank || deadline !== null || remaining >= duration;
       clear.disabled = blank;
