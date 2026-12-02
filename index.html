@@ -34,7 +34,14 @@
     .controls { display: grid; grid-template-columns: 1fr 1.1fr 1fr; gap: .5rem; }
     .controls button { min-height: 4.65rem; background: #ffc96a; color: #231900; font-weight: 750; font-size: 1.5rem; }
     .controls #toggle { background: #edf0f7; color: #171922; font-size: 1.04rem; }
+    .controls[data-beginner="true"] { grid-template-columns: minmax(0, 1fr) minmax(0, .8fr) minmax(0, 1fr); }
+    .controls[data-beginner="true"] button { font-size: .94rem; line-height: 1.2; padding: .5rem .3rem; }
+    .controls button[aria-pressed="true"] { background: #bdd3ff; color: #112140; box-shadow: inset 0 0 0 3px #789ddf; }
+    .control-detail { display: block; font-size: .8rem; font-weight: 600; margin-top: .2rem; }
+    .control-detail:empty { display: none; }
     .quiet { background: #262b36; padding: .65rem .8rem; }
+    .header-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .35rem; }
+    #beginner[aria-pressed="true"] { background: #bdd3ff; color: #112140; }
     .quarter { display: flex; justify-content: space-between; align-items: center; gap: .75rem; background: #1b1e26; border: 1px solid #343946; border-radius: .9rem; padding: .6rem .8rem; }
     .quarter h2, #quarter-state { font-size: .9rem; margin: 0; color: #c2c7d2; }
     #quarter-time { font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -56,7 +63,10 @@
   <main>
     <header>
       <h1>Wurfuhr</h1>
-      <button class="quiet" id="mode" type="button">Restzeit groß</button>
+      <div class="header-actions">
+        <button class="quiet" id="beginner" type="button" aria-pressed="false">Anfänger-Modus</button>
+        <button class="quiet" id="mode" type="button">Restzeit groß</button>
+      </div>
     </header>
     <section class="clock" id="clock" aria-label="Wurfuhr-Anzeige">
       <div id="status" role="status">Bereit</div>
@@ -66,10 +76,10 @@
       <div id="clock-hint" aria-hidden="true">Tippen zum Starten</div>
       <button class="clock-action" id="clock-action" type="button" aria-label="Wurfuhr starten"></button>
     </section>
-    <div class="controls">
-      <button id="full" type="button" aria-label="24 Sekunden sofort starten">24 s</button>
+    <div class="controls" id="controls">
+      <button id="full" type="button" aria-label="24 Sekunden sofort starten"><span id="full-title">24 s</span><span class="control-detail" id="full-detail"></span></button>
       <button id="toggle" type="button">Start</button>
-      <button id="short" type="button" aria-label="14 Sekunden sofort starten">14 s</button>
+      <button id="short" type="button" aria-label="14 Sekunden sofort starten"><span id="short-title">14 s</span><span class="control-detail" id="short-detail"></span></button>
     </div>
     <div class="adjust" role="group" aria-label="Restzeit korrigieren">
       <button id="minus" class="quiet" type="button" aria-label="Eine Sekunde Restzeit abziehen">−1 s</button>
@@ -99,12 +109,18 @@
     const label = byId('label');
     const other = byId('other');
     const toggle = byId('toggle');
+    const controls = byId('controls');
+    const beginner = byId('beginner');
     const mode = byId('mode');
     const minus = byId('minus');
     const plus = byId('plus');
     const clear = byId('clear');
     const full = byId('full');
     const short = byId('short');
+    const fullTitle = byId('full-title');
+    const fullDetail = byId('full-detail');
+    const shortTitle = byId('short-title');
+    const shortDetail = byId('short-detail');
     const quarterTime = byId('quarter-time');
     const quarterToggle = byId('quarter-toggle');
     const quarterStateLabel = byId('quarter-state');
@@ -122,22 +138,50 @@
     let wakeLockPending = false;
     let state = 'Bereit';
     let showRemaining = false;
+    let beginnerMode = false;
+    let whistleStopped = false;
+    let preparedShot = null;
 
-    try { showRemaining = localStorage.getItem('wurfuhr-display') === 'remaining'; } catch {}
+    try {
+      showRemaining = localStorage.getItem('wurfuhr-display') === 'remaining';
+      beginnerMode = localStorage.getItem('wurfuhr-controls') === 'beginner';
+    } catch {}
 
     function setText(element, value) {
       if (element.textContent !== value) element.textContent = value;
     }
 
+    function setAttribute(element, attribute, value) {
+      if (value === null) {
+        if (element.hasAttribute(attribute)) element.removeAttribute(attribute);
+      } else if (element.getAttribute(attribute) !== value) {
+        element.setAttribute(attribute, value);
+      }
+    }
+
+    function renderControls() {
+      if (controls.dataset.beginner !== String(beginnerMode)) controls.dataset.beginner = String(beginnerMode);
+      setAttribute(beginner, 'aria-pressed', String(beginnerMode));
+      setText(fullTitle, beginnerMode ? (whistleStopped ? '24 s vorbereiten' : 'Ballbesitz wechselt') : '24 s');
+      setText(shortTitle, beginnerMode ? (whistleStopped ? '14 s vorbereiten' : 'Eigener Rebound') : '14 s');
+      setText(fullDetail, beginnerMode && !whistleStopped ? '24 s' : '');
+      setText(shortDetail, beginnerMode && !whistleStopped ? 'nach Ringkontakt' : '');
+      setAttribute(full, 'aria-label', beginnerMode ? null : '24 Sekunden sofort starten');
+      setAttribute(short, 'aria-label', beginnerMode ? null : '14 Sekunden sofort starten');
+      setAttribute(full, 'aria-pressed', whistleStopped ? String(preparedShot === 24) : null);
+      setAttribute(short, 'aria-pressed', whistleStopped ? String(preparedShot === 14) : null);
+    }
+
     function render() {
-      const elapsed = Math.floor((duration - remaining) / 1000);
-      const left = Math.ceil(remaining / 1000);
-      const blank = state === 'Aus';
+      const elapsed = preparedShot === null ? Math.floor((duration - remaining) / 1000) : 0;
+      const left = preparedShot ?? Math.ceil(remaining / 1000);
+      const blank = state === 'Aus' && preparedShot === null;
       setText(time, blank ? '–' : String(showRemaining ? left : elapsed).padStart(2, '0'));
       setText(label, blank ? '' : showRemaining ? 'Sekunden übrig' : 'Sekunden gespielt');
       setText(other, blank ? '' : showRemaining ? elapsed + ' s gespielt' : left + ' s übrig');
-      setText(status, state);
-      setText(toggle, { Bereit: 'Start', Läuft: 'Pause', Pausiert: 'Weiter', Abgelaufen: 'Neustart', Aus: 'Start' }[state]);
+      setText(status, whistleStopped ? (preparedShot === null ? 'Unterbrochen' : preparedShot + ' s vorbereitet') : state);
+      setText(toggle, beginnerMode ? (whistleStopped ? 'Weiter' : 'Pfiff')
+        : { Bereit: 'Start', Läuft: 'Pause', Pausiert: 'Weiter', Abgelaufen: 'Neustart', Aus: 'Start' }[state]);
       const actionLabel = {
         Bereit: 'Wurfuhr starten',
         Läuft: 'Wurfuhr pausieren',
@@ -145,10 +189,8 @@
         Abgelaufen: 'Wurfuhr neu starten',
         Aus: 'Wurfuhr starten',
       }[state];
-      if (clockAction.getAttribute('aria-label') !== actionLabel) {
-        clockAction.setAttribute('aria-label', actionLabel);
-      }
-      setText(clockHint, {
+      setAttribute(clockAction, 'aria-label', beginnerMode ? (whistleStopped ? 'Weiter nach dem Pfiff' : 'Pfiff – Uhren anhalten') : actionLabel);
+      setText(clockHint, beginnerMode ? (whistleStopped ? 'Beim Einwurf tippen, sobald der Ball im Feld berührt wird' : 'Bei Pfiff antippen') : {
         Bereit: 'Tippen zum Starten',
         Läuft: 'Tippen zum Pausieren',
         Pausiert: 'Tippen zum Fortsetzen',
@@ -157,10 +199,11 @@
       }[state]);
       setText(mode, showRemaining ? 'Hochzählen groß' : 'Restzeit groß');
       clock.dataset.final = String(!blank && left <= 5);
-      clock.dataset.paused = String(state === 'Pausiert');
-      minus.disabled = blank || deadline !== null || remaining <= 0;
-      plus.disabled = blank || deadline !== null || remaining >= duration;
+      clock.dataset.paused = String(whistleStopped || state === 'Pausiert');
+      minus.disabled = preparedShot !== null || blank || deadline !== null || remaining <= 0;
+      plus.disabled = preparedShot !== null || blank || deadline !== null || remaining >= duration;
       clear.disabled = blank;
+      renderControls();
 
       const seconds = Math.ceil(quarterRemaining / 1000);
       const minutesText = String(Math.floor(seconds / 60)).padStart(2, '0');
@@ -251,6 +294,13 @@
       refresh(now);
     }
 
+    function resumeQuarter(now) {
+      if (quarterState === 'Pausiert') {
+        quarterDeadline = now + quarterRemaining;
+        quarterState = 'Läuft';
+      }
+    }
+
     function start(seconds) {
       const now = performance.now();
       updateClocks(now);
@@ -260,10 +310,7 @@
       if (remaining === 0) remaining = duration;
       deadline = now + remaining;
       state = 'Läuft';
-      if (quarterState === 'Pausiert') {
-        quarterDeadline = now + quarterRemaining;
-        quarterState = 'Läuft';
-      }
+      resumeQuarter(now);
       refresh(now);
     }
 
@@ -289,15 +336,46 @@
       render();
     }
 
-    full.addEventListener('click', () => start(24));
-    short.addEventListener('click', () => start(14));
+    function startOrPrepare(seconds) {
+      if (whistleStopped) {
+        preparedShot = preparedShot === seconds ? null : seconds;
+        render();
+      } else {
+        start(seconds);
+      }
+    }
+
+    function toggleBeginnerPlay() {
+      if (!whistleStopped) {
+        whistleStopped = true;
+        pauseShot();
+        return;
+      }
+
+      whistleStopped = false;
+      const seconds = preparedShot;
+      preparedShot = null;
+      if (seconds !== null || (state === 'Pausiert' && remaining > 0)) {
+        start(seconds ?? undefined);
+      } else {
+        if (state === 'Abgelaufen') clearShot();
+        const now = performance.now();
+        resumeQuarter(now);
+        refresh(now);
+      }
+    }
+
+    full.addEventListener('click', () => startOrPrepare(24));
+    short.addEventListener('click', () => startOrPrepare(14));
     quarterToggle.addEventListener('click', toggleQuarter);
     clear.addEventListener('click', () => {
+      preparedShot = null;
       clearShot();
       refresh();
     });
     function toggleShot() {
-      if (deadline === null) start();
+      if (beginnerMode) toggleBeginnerPlay();
+      else if (deadline === null) start();
       else pauseShot();
     }
 
@@ -305,6 +383,13 @@
     clockAction.addEventListener('click', toggleShot);
     minus.addEventListener('click', () => adjust(-1));
     plus.addEventListener('click', () => adjust(1));
+    beginner.addEventListener('click', () => {
+      beginnerMode = !beginnerMode;
+      whistleStopped = beginnerMode && (state === 'Pausiert' || quarterState === 'Pausiert');
+      preparedShot = null;
+      try { localStorage.setItem('wurfuhr-controls', beginnerMode ? 'beginner' : 'direct'); } catch {}
+      render();
+    });
     mode.addEventListener('click', () => {
       showRemaining = !showRemaining;
       try { localStorage.setItem('wurfuhr-display', showRemaining ? 'remaining' : 'elapsed'); } catch {}
