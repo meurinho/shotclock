@@ -42,18 +42,13 @@
     .quiet { background: #262b36; padding: .65rem .8rem; }
     .header-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .35rem; }
     #beginner[aria-pressed="true"] { background: #bdd3ff; color: #112140; }
-    .settings { width: min(26rem, calc(100% - 2rem)); max-height: calc(100% - 2rem); padding: 1.15rem; border: 1px solid #444d61; border-radius: 1.25rem; background: #1b1e26; color: #f7f8fb; }
-    .settings::backdrop { background: rgb(0 0 0 / .7); }
-    .settings h2 { margin: 0 0 1rem; font-size: 1.25rem; }
-    .settings fieldset { display: grid; gap: .55rem; margin: 0; padding: 0; border: 0; }
-    .settings legend { margin-bottom: .5rem; padding: 0; color: #c2c7d2; }
-    .direction { display: flex; align-items: center; gap: .75rem; min-height: 3.5rem; padding: .65rem .75rem; border: 1px solid #444d61; border-radius: .75rem; cursor: pointer; }
-    .direction:has(:checked) { border-color: #9cbeff; background: #192b47; }
-    .direction input { accent-color: #bdd3ff; margin: 0; }
-    .direction span { display: grid; gap: .15rem; }
-    .direction small { color: #c2c7d2; font-size: .875rem; }
-    .settings form { display: flex; justify-content: flex-end; margin-top: 1rem; }
-    .settings form button { min-height: 2.75rem; background: #bdd3ff; color: #112140; font-weight: 700; }
+    .direction-switch { display: flex; align-items: center; gap: .55rem; min-height: 2.75rem; text-align: left; }
+    .direction-switch .direction-label { display: block; color: #c2c7d2; font-size: .875rem; }
+    #direction-value { display: block; font-size: .95rem; }
+    .switch-track { display: flex; align-items: center; width: 2.25rem; height: 1.25rem; border: 1px solid #aeb8cc; border-radius: 1rem; padding: .125rem; }
+    .switch-track::before { content: ''; width: .875rem; height: .875rem; border-radius: 50%; background: #f7f8fb; }
+    .direction-switch[aria-checked="true"] .switch-track { justify-content: flex-end; background: #bdd3ff; border-color: #bdd3ff; }
+    .direction-switch[aria-checked="true"] .switch-track::before { background: #112140; }
     .quarter { display: flex; justify-content: space-between; align-items: center; gap: .75rem; background: #1b1e26; border: 1px solid #343946; border-radius: .9rem; padding: .6rem .8rem; }
     .quarter h2, #quarter-state { font-size: .9rem; margin: 0; color: #c2c7d2; }
     #quarter-time { font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -77,14 +72,17 @@
       <h1>Wurfuhr</h1>
       <div class="header-actions">
         <button class="quiet" id="beginner" type="button" aria-pressed="false">Anfänger-Modus</button>
-        <button class="quiet" id="open-settings" type="button" aria-haspopup="dialog">Einstellungen</button>
+        <button class="quiet direction-switch" id="direction-switch" role="switch" type="button" aria-checked="false" aria-label="In der Schlussphase hochzählen">
+          <span><span class="direction-label">Schlussphase</span><strong id="direction-value">Runterzählen</strong></span>
+          <span class="switch-track" aria-hidden="true"></span>
+        </button>
       </div>
     </header>
     <section class="clock" id="clock" aria-label="Wurfuhr-Anzeige">
       <div id="status" role="status">Bereit</div>
-      <div id="time">00</div>
-      <div id="label">Sekunden gespielt</div>
-      <div id="other">24 s übrig</div>
+      <div id="time">24</div>
+      <div id="label">Sekunden übrig</div>
+      <div id="other">24-s-Angriff</div>
       <div id="clock-hint" aria-hidden="true">Tippen zum Starten</div>
       <button class="clock-action" id="clock-action" type="button" aria-label="Wurfuhr starten"></button>
     </section>
@@ -111,23 +109,6 @@
       <button class="quiet" id="test" type="button">Signal testen</button>
     </footer>
   </main>
-  <dialog class="settings" id="settings" aria-labelledby="settings-heading">
-    <h2 id="settings-heading">Einstellungen</h2>
-    <fieldset id="count-direction">
-      <legend>Zählrichtung der Wurfuhr</legend>
-      <label class="direction">
-        <input id="count-up" name="count-direction" type="radio" value="elapsed" checked>
-        <span><strong>Hochzählen</strong><small>Verstrichene Zeit ab 0</small></span>
-      </label>
-      <label class="direction">
-        <input id="count-down" name="count-direction" type="radio" value="remaining">
-        <span><strong>Runterzählen</strong><small>Restzeit bis 0</small></span>
-      </label>
-    </fieldset>
-    <form method="dialog">
-      <button class="quiet">Fertig</button>
-    </form>
-  </dialog>
   <script>
     const byId = (id) => document.getElementById(id);
     const clock = byId('clock');
@@ -140,9 +121,8 @@
     const toggle = byId('toggle');
     const controls = byId('controls');
     const beginner = byId('beginner');
-    const settings = byId('settings');
-    const countUp = byId('count-up');
-    const countDown = byId('count-down');
+    const directionSwitch = byId('direction-switch');
+    const directionValue = byId('direction-value');
     const minus = byId('minus');
     const plus = byId('plus');
     const clear = byId('clear');
@@ -156,6 +136,7 @@
     const quarterToggle = byId('quarter-toggle');
     const quarterStateLabel = byId('quarter-state');
     const quarterDuration = 10 * 60 * 1000;
+    const finalCountdownSeconds = 4;
 
     let duration = 24000;
     let remaining = duration;
@@ -168,17 +149,15 @@
     let wakeLock;
     let wakeLockPending = false;
     let state = 'Bereit';
-    let showRemaining = false;
+    let countUpAtEnd = false;
     let beginnerMode = false;
     let whistleStopped = false;
     let preparedShot = null;
 
     try {
-      showRemaining = localStorage.getItem('wurfuhr-display') === 'remaining';
+      countUpAtEnd = localStorage.getItem('wurfuhr-display') === 'elapsed';
       beginnerMode = localStorage.getItem('wurfuhr-controls') === 'beginner';
     } catch {}
-    countUp.checked = !showRemaining;
-    countDown.checked = showRemaining;
 
     function setText(element, value) {
       if (element.textContent !== value) element.textContent = value;
@@ -209,9 +188,12 @@
       const elapsed = preparedShot === null ? Math.floor((duration - remaining) / 1000) : 0;
       const left = preparedShot ?? Math.ceil(remaining / 1000);
       const blank = state === 'Aus' && preparedShot === null;
-      setText(time, blank ? '–' : String(showRemaining ? left : elapsed).padStart(2, '0'));
-      setText(label, blank ? '' : showRemaining ? 'Sekunden übrig' : 'Sekunden gespielt');
-      setText(other, blank ? '' : showRemaining ? elapsed + ' s gespielt' : left + ' s übrig');
+      const finalCountdown = !blank && left <= finalCountdownSeconds;
+      const showElapsed = finalCountdown && countUpAtEnd;
+      const shotLength = preparedShot ?? duration / 1000;
+      setText(time, blank ? '–' : String(showElapsed ? elapsed : left).padStart(2, '0'));
+      setText(label, blank ? '' : showElapsed ? 'Sekunden gespielt' : 'Sekunden übrig');
+      setText(other, blank ? '' : showElapsed ? left + ' s übrig' : shotLength + '-s-Angriff');
       setText(status, whistleStopped ? (preparedShot === null ? 'Unterbrochen' : preparedShot + ' s vorbereitet') : state);
       setText(toggle, beginnerMode ? (whistleStopped ? 'Weiter' : 'Pfiff')
         : { Bereit: 'Start', Läuft: 'Pause', Pausiert: 'Weiter', Abgelaufen: 'Neustart', Aus: 'Start' }[state]);
@@ -230,7 +212,7 @@
         Abgelaufen: 'Tippen zum Neustart',
         Aus: 'Tippen zum Starten',
       }[state]);
-      clock.dataset.final = String(!blank && left <= 5);
+      clock.dataset.final = String(finalCountdown);
       clock.dataset.paused = String(whistleStopped || state === 'Pausiert');
       minus.disabled = preparedShot !== null || blank || deadline !== null || remaining <= 0;
       plus.disabled = preparedShot !== null || blank || deadline !== null || remaining >= duration;
@@ -422,13 +404,15 @@
       try { localStorage.setItem('wurfuhr-controls', beginnerMode ? 'beginner' : 'direct'); } catch {}
       render();
     });
-    byId('open-settings').addEventListener('click', () => {
-      settings.showModal();
-      (showRemaining ? countDown : countUp).focus();
-    });
-    byId('count-direction').addEventListener('change', (event) => {
-      showRemaining = event.target === countDown;
-      try { localStorage.setItem('wurfuhr-display', event.target.value); } catch {}
+    function renderDirection() {
+      setAttribute(directionSwitch, 'aria-checked', String(countUpAtEnd));
+      setText(directionValue, countUpAtEnd ? 'Hochzählen' : 'Runterzählen');
+    }
+
+    directionSwitch.addEventListener('click', () => {
+      countUpAtEnd = !countUpAtEnd;
+      try { localStorage.setItem('wurfuhr-display', countUpAtEnd ? 'elapsed' : 'remaining'); } catch {}
+      renderDirection();
       render();
     });
     byId('test').addEventListener('click', async () => {
@@ -439,6 +423,7 @@
       if (deadline !== null || quarterDeadline !== null) void keepScreenOn();
     });
 
+    renderDirection();
     render();
     const offline = byId('offline');
     if ('serviceWorker' in navigator) {
