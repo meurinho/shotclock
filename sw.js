@@ -1,9 +1,11 @@
 const prefix = 'wurfuhr-' + self.registration.scope + '-';
-const cacheName = prefix + 'v5';
+const cacheName = prefix + 'v6';
 const assets = ['./', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(cacheName).then((cache) => cache.addAll(assets)));
+  const requests = assets.map((asset) =>
+    new Request(new URL(asset, self.registration.scope), { cache: 'reload' }));
+  event.waitUntil(caches.open(cacheName).then((cache) => cache.addAll(requests)));
 });
 
 self.addEventListener('activate', (event) => {
