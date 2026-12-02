@@ -1,5 +1,5 @@
 const prefix = 'wurfuhr-' + self.registration.scope + '-';
-const cacheName = prefix + 'v7';
+const cacheName = prefix + 'v8';
 const assets = ['./', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (event) => {
