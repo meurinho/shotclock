@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#111318">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>Wurfuhr</title>
@@ -13,12 +13,12 @@
     :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #111318; color: #f7f8fb; }
     * { box-sizing: border-box; }
     body { margin: 0; }
-    main { min-height: 100svh; width: min(100%, 38rem); margin: auto; padding: 1.15rem; display: flex; flex-direction: column; gap: 1rem; }
-    header, footer { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
-    h1 { margin: 0; font-size: 1.2rem; }
+    main { min-height: 100svh; width: min(100%, 38rem); margin: auto; padding: max(.75rem, env(safe-area-inset-top)) max(.75rem, env(safe-area-inset-right)) max(.75rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left)); display: flex; flex-direction: column; gap: .65rem; }
+    header { display: grid; gap: .45rem; }
+    h1 { margin: 0; font-size: 1.125rem; }
     button { touch-action: manipulation; font: inherit; color: inherit; cursor: pointer; border: 0; border-radius: .9rem; }
     button:focus-visible { outline: 3px solid white; outline-offset: 3px; }
-    .clock { position: relative; flex: 1; min-height: 13rem; display: grid; align-content: center; justify-items: center; gap: .2rem; border: 1px solid #343946; border-radius: 1.4rem; background: #1b1e26; text-align: center; padding: 1rem; }
+    .clock { position: relative; flex: 1; min-height: 11rem; display: grid; align-content: center; justify-items: center; gap: .2rem; border: 1px solid #343946; border-radius: 1.25rem; background: #1b1e26; text-align: center; padding: .65rem; }
     .clock-action { position: absolute; inset: 0; width: 100%; background: transparent; border-radius: inherit; }
     .clock-action:active { background: rgb(255 255 255 / .06); }
     .clock[data-final="true"] { border-color: #ff8e72; }
@@ -27,42 +27,46 @@
     .clock[data-paused="true"] #time { color: #d7e5ff; }
     .clock[data-paused="true"] #status { background: #bdd3ff; color: #112140; }
     #time { font-size: clamp(5rem, 26vw, 11rem); font-weight: 750; font-variant-numeric: tabular-nums; line-height: .96; letter-spacing: -.08em; padding-inline-end: .08em; }
-    #status { color: #ffc96a; font-weight: 700; padding: .2rem .65rem; border-radius: 2rem; }
-    #other, #label, #offline { color: #c2c7d2; }
-    #other { font-variant-numeric: tabular-nums; }
-    #clock-hint { color: #d7e1f3; font-size: .875rem; font-weight: 650; margin-top: .5rem; }
-    .controls { display: grid; grid-template-columns: 1fr 1.1fr 1fr; gap: .5rem; }
-    .controls button { min-height: 4.65rem; background: #ffc96a; color: #231900; font-weight: 750; font-size: 1.5rem; }
+    .clock-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; column-gap: .4rem; font-size: .875rem; }
+    #status { color: #ffc96a; font-weight: 700; padding: .15rem .5rem; border-radius: 2rem; }
+    #shot-length, #other, #label, #offline { color: #c2c7d2; }
+    #other { min-height: 1.25em; font-size: .875rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+    #label { min-height: 1.25em; font-weight: 700; }
+    .clock[data-final="true"] #label { color: #ffb6a4; }
+    .clock[data-paused="true"] #label { color: #d7e5ff; }
+    #clock-hint { color: #d7e1f3; font-size: .875rem; font-weight: 650; margin-top: .2rem; }
+    .controls, .adjust { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; }
+    .controls button { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 4.5rem; padding: .35rem .2rem; background: #ffc96a; color: #231900; font-weight: 750; font-size: 1.4rem; }
     .controls #toggle { background: #edf0f7; color: #171922; font-size: 1.04rem; }
-    .controls[data-beginner="true"] { grid-template-columns: minmax(0, 1fr) minmax(0, .8fr) minmax(0, 1fr); }
-    .controls[data-beginner="true"] button { font-size: .94rem; line-height: 1.2; padding: .5rem .3rem; }
+    .controls[data-beginner="true"] button, .controls[data-beginner="true"] #toggle { font-size: .9rem; line-height: 1.15; white-space: pre-line; }
     .controls button[aria-pressed="true"] { background: #bdd3ff; color: #112140; box-shadow: inset 0 0 0 3px #789ddf; }
-    .control-detail { display: block; font-size: .8rem; font-weight: 600; margin-top: .2rem; }
+    .control-detail { display: block; font-size: .8125rem; font-weight: 600; margin-top: .2rem; white-space: nowrap; }
     .control-detail:empty { display: none; }
-    .quiet { background: #262b36; padding: .65rem .8rem; }
-    .header-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .35rem; }
-    #beginner[aria-pressed="true"] { background: #bdd3ff; color: #112140; }
-    .direction-switch { display: flex; align-items: center; gap: .55rem; min-height: 2.75rem; text-align: left; }
-    .direction-switch .direction-label { display: block; color: #c2c7d2; font-size: .875rem; }
-    #direction-value { display: block; font-size: .95rem; }
-    .switch-track { display: flex; align-items: center; width: 2.25rem; height: 1.25rem; border: 1px solid #aeb8cc; border-radius: 1rem; padding: .125rem; }
-    .switch-track::before { content: ''; width: .875rem; height: .875rem; border-radius: 50%; background: #f7f8fb; }
-    .direction-switch[aria-checked="true"] .switch-track { justify-content: flex-end; background: #bdd3ff; border-color: #bdd3ff; }
-    .direction-switch[aria-checked="true"] .switch-track::before { background: #112140; }
-    .quarter { display: flex; justify-content: space-between; align-items: center; gap: .75rem; background: #1b1e26; border: 1px solid #343946; border-radius: .9rem; padding: .6rem .8rem; }
+    .quiet { min-height: 2.75rem; background: #262b36; padding: .4rem .55rem; font-size: .875rem; }
+    .header-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem; }
+    .mode-switch { display: flex; justify-content: space-between; align-items: center; gap: .35rem; text-align: left; }
+    .switch-label { display: block; color: #c2c7d2; font-size: .8125rem; }
+    .switch-value { display: block; font-size: .875rem; white-space: nowrap; }
+    .switch-track { display: flex; flex: 0 0 1.85rem; align-items: center; height: 1.125rem; border: 1px solid #aeb8cc; border-radius: 1rem; padding: .125rem; }
+    .switch-track::before { content: ''; width: .75rem; height: .75rem; border-radius: 50%; background: #f7f8fb; }
+    .mode-switch[aria-checked="true"] .switch-track { justify-content: flex-end; background: #bdd3ff; border-color: #bdd3ff; }
+    .mode-switch[aria-checked="true"] .switch-track::before { background: #112140; }
+    .quarter { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .5rem; background: #1b1e26; border: 1px solid #343946; border-radius: .9rem; padding: .35rem .5rem; }
     .quarter h2, #quarter-state { font-size: .9rem; margin: 0; color: #c2c7d2; }
     #quarter-time { font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-    #quarter-toggle { min-height: 2.85rem; }
-    .adjust { display: flex; justify-content: center; gap: .5rem; }
-    .adjust button { min-width: 4.8rem; }
     button:disabled { opacity: .48; cursor: default; }
-    footer { flex-wrap: wrap; font-size: .9rem; }
+    footer { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .5rem; font-size: .875rem; }
+    @media (orientation: portrait) and (max-height: 700px) {
+      main { gap: .5rem; }
+    }
     @media (orientation: landscape) and (max-height: 540px) {
-      main { min-height: 100svh; max-width: 44rem; display: grid; grid-template-columns: 1fr 1fr; gap: .6rem 1rem; }
-      header, .quarter, footer { grid-column: span 2; }
-      .clock { grid-row: span 2; min-height: 0; }
-      #time { font-size: clamp(4rem, 24vh, 7rem); }
-      .adjust { align-items: center; }
+      main { max-width: 54rem; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-content: start; gap: .45rem .65rem; }
+      header { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; }
+      .header-actions { width: min(100%, 22rem); }
+      .clock { grid-row: 2 / span 3; min-height: 0; }
+      .controls, .adjust, .quarter { grid-column: 2; }
+      footer { grid-column: 1 / -1; }
+      #time { font-size: clamp(3.5rem, 21vh, 7rem); }
     }
   </style>
 </head>
@@ -71,18 +75,24 @@
     <header>
       <h1>Wurfuhr</h1>
       <div class="header-actions">
-        <button class="quiet" id="beginner" type="button" aria-pressed="false">Anfänger-Modus</button>
-        <button class="quiet direction-switch" id="direction-switch" role="switch" type="button" aria-checked="false" aria-label="In der Schlussphase hochzählen">
-          <span><span class="direction-label">Schlussphase</span><strong id="direction-value">Runterzählen</strong></span>
+        <button class="quiet mode-switch" id="beginner" role="switch" type="button" aria-checked="false" aria-label="Anfänger-Modus">
+          <span><span class="switch-label">Anfänger</span><strong class="switch-value" id="beginner-value">Aus</strong></span>
+          <span class="switch-track" aria-hidden="true"></span>
+        </button>
+        <button class="quiet mode-switch" id="direction-switch" role="switch" type="button" aria-checked="false" aria-label="In der Schlussphase hochzählen">
+          <span><span class="switch-label">Schlussphase</span><strong class="switch-value" id="direction-value">Runterzählen</strong></span>
           <span class="switch-track" aria-hidden="true"></span>
         </button>
       </div>
     </header>
     <section class="clock" id="clock" aria-label="Wurfuhr-Anzeige">
-      <div id="status" role="status">Bereit</div>
+      <div class="clock-meta">
+        <span id="status" role="status">Bereit</span>
+        <span id="shot-length">24-s-Angriff</span>
+      </div>
       <div id="time">24</div>
       <div id="label">Sekunden übrig</div>
-      <div id="other">24-s-Angriff</div>
+      <div id="other">24 s Restzeit</div>
       <div id="clock-hint" aria-hidden="true">Tippen zum Starten</div>
       <button class="clock-action" id="clock-action" type="button" aria-label="Wurfuhr starten"></button>
     </section>
@@ -94,11 +104,11 @@
     <div class="adjust" role="group" aria-label="Restzeit korrigieren">
       <button id="minus" class="quiet" type="button" aria-label="Eine Sekunde Restzeit abziehen">−1 s</button>
       <button id="plus" class="quiet" type="button" aria-label="Eine Sekunde Restzeit hinzufügen">+1 s</button>
-      <button id="clear" class="quiet" type="button">Wurfuhr aus</button>
+      <button id="clear" class="quiet" type="button" aria-label="Wurfuhr ausblenden">Ausblenden</button>
     </div>
     <section class="quarter" aria-labelledby="quarter-heading">
       <div>
-        <h2 id="quarter-heading">Viertel · Orientierung</h2>
+        <h2 id="quarter-heading">Viertel</h2>
         <span id="quarter-time">10:00</span>
         <span id="quarter-state" role="status">Bereit</span>
       </div>
@@ -115,12 +125,14 @@
     const clockAction = byId('clock-action');
     const clockHint = byId('clock-hint');
     const status = byId('status');
+    const shotLengthLabel = byId('shot-length');
     const time = byId('time');
     const label = byId('label');
     const other = byId('other');
     const toggle = byId('toggle');
     const controls = byId('controls');
     const beginner = byId('beginner');
+    const beginnerValue = byId('beginner-value');
     const directionSwitch = byId('direction-switch');
     const directionValue = byId('direction-value');
     const minus = byId('minus');
@@ -173,13 +185,14 @@
 
     function renderControls() {
       if (controls.dataset.beginner !== String(beginnerMode)) controls.dataset.beginner = String(beginnerMode);
-      setAttribute(beginner, 'aria-pressed', String(beginnerMode));
-      setText(fullTitle, beginnerMode ? (whistleStopped ? '24 s vorbereiten' : 'Ballbesitz wechselt') : '24 s');
-      setText(shortTitle, beginnerMode ? (whistleStopped ? '14 s vorbereiten' : 'Eigener Rebound') : '14 s');
+      setAttribute(beginner, 'aria-checked', String(beginnerMode));
+      setText(beginnerValue, beginnerMode ? 'An' : 'Aus');
+      setText(fullTitle, beginnerMode ? (whistleStopped ? '24 s\nvorbereiten' : 'Ballbesitz\nwechselt') : '24 s');
+      setText(shortTitle, beginnerMode ? (whistleStopped ? '14 s\nvorbereiten' : 'Eigener\nRebound') : '14 s');
       setText(fullDetail, beginnerMode && !whistleStopped ? '24 s' : '');
-      setText(shortDetail, beginnerMode && !whistleStopped ? 'nach Ringkontakt' : '');
-      setAttribute(full, 'aria-label', beginnerMode ? null : '24 Sekunden sofort starten');
-      setAttribute(short, 'aria-label', beginnerMode ? null : '14 Sekunden sofort starten');
+      setText(shortDetail, beginnerMode && !whistleStopped ? '14 s · Ring' : '');
+      setAttribute(full, 'aria-label', beginnerMode ? (whistleStopped ? '24 Sekunden vorbereiten' : 'Ballbesitz wechselt, 24 Sekunden') : '24 Sekunden sofort starten');
+      setAttribute(short, 'aria-label', beginnerMode ? (whistleStopped ? '14 Sekunden vorbereiten' : 'Eigener Rebound nach Ringkontakt, 14 Sekunden') : '14 Sekunden sofort starten');
       setAttribute(full, 'aria-pressed', whistleStopped ? String(preparedShot === 24) : null);
       setAttribute(short, 'aria-pressed', whistleStopped ? String(preparedShot === 14) : null);
     }
@@ -192,8 +205,9 @@
       const showElapsed = finalCountdown && countUpAtEnd;
       const shotLength = preparedShot ?? duration / 1000;
       setText(time, blank ? '–' : String(showElapsed ? elapsed : left).padStart(2, '0'));
-      setText(label, blank ? '' : showElapsed ? 'Sekunden gespielt' : 'Sekunden übrig');
-      setText(other, blank ? '' : showElapsed ? left + ' s übrig' : shotLength + '-s-Angriff');
+      setText(label, blank ? '' : finalCountdown ? 'Ansage' : 'Sekunden übrig');
+      setText(other, blank ? '' : left + ' s Restzeit');
+      setText(shotLengthLabel, blank ? '' : shotLength + '-s-Angriff');
       setText(status, whistleStopped ? (preparedShot === null ? 'Unterbrochen' : preparedShot + ' s vorbereitet') : state);
       setText(toggle, beginnerMode ? (whistleStopped ? 'Weiter' : 'Pfiff')
         : { Bereit: 'Start', Läuft: 'Pause', Pausiert: 'Weiter', Abgelaufen: 'Neustart', Aus: 'Start' }[state]);
@@ -205,7 +219,7 @@
         Aus: 'Wurfuhr starten',
       }[state];
       setAttribute(clockAction, 'aria-label', beginnerMode ? (whistleStopped ? 'Weiter nach dem Pfiff' : 'Pfiff – Uhren anhalten') : actionLabel);
-      setText(clockHint, beginnerMode ? (whistleStopped ? 'Beim Einwurf tippen, sobald der Ball im Feld berührt wird' : 'Bei Pfiff antippen') : {
+      setText(clockHint, beginnerMode ? (whistleStopped ? 'Beim Ballkontakt im Feld antippen' : 'Bei Pfiff antippen') : {
         Bereit: 'Tippen zum Starten',
         Läuft: 'Tippen zum Pausieren',
         Pausiert: 'Tippen zum Fortsetzen',
